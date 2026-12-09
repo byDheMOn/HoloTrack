@@ -376,6 +376,8 @@ textarea:focus {
 .form-actions {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .form-actions .button {
@@ -480,6 +482,25 @@ textarea:focus {
 
 .order-link:hover {
   text-decoration: underline;
+}
+
+/* ACCIONES DEL PEDIDO */
+
+.order-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.order-actions .button {
+  min-width: 100px;
+  min-height: 38px;
+  padding: 8px 12px;
+  font-size: 0.82rem;
 }
 
 .order-details {
@@ -710,7 +731,19 @@ textarea:focus {
     grid-column: 1 / -1;
   }
 
+  .form-actions {
+    flex-direction: column-reverse;
+  }
+
   .form-actions .button {
     width: 100%;
+  }
+
+  .order-actions {
+    justify-content: stretch;
+  }
+
+  .order-actions .button {
+    flex: 1;
   }
 }

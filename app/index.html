@@ -66,11 +66,11 @@
         </button>
       </div>
 
-      <!-- FORMULARIO DE REGISTRO -->
+      <!-- FORMULARIO DE REGISTRO Y EDICIÓN -->
       <section class="panel">
         <div class="section-heading">
           <div>
-            <h2>Registrar pedido</h2>
+            <h2 id="order-form-title">Registrar pedido</h2>
             <p class="section-description">
               Añade un pedido con todos sus sets y elementos.
             </p>
@@ -237,6 +237,14 @@
 
           <div class="form-actions">
             <button
+              id="cancel-edit-button"
+              class="button button-secondary hidden"
+              type="button"
+            >
+              Cancelar edición
+            </button>
+
+            <button
               id="save-order-button"
               class="button button-primary"
               type="submit"
@@ -245,7 +253,7 @@
             </button>
           </div>
 
-          <p idrder-b-message" class="message" role="status" aria-live="polite"></p>
+          <p id="form-message" class="message" role="status" aria-live="polite"></p>
         </form>
       </section>
 
