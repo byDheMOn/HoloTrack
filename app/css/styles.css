@@ -1,20 +1,23 @@
 
 :root {
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #202536;
-  background: #f5f6fa;
+  color: #e6e8f0;
+  background: #11131b;
+  color-scheme: dark;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  --primary: #6258e8;
-  --primary-hover: #5046d2;
-  --border: #e5e7ef;
-  --muted: #737b8c;
-  --surface: #ffffff;
-  --danger: #c03945;
-  --success: #21865b;
+  --primary: #8278ff;
+  --primary-hover: #7065ed;
+  --border: #303443;
+  --muted: #9299ab;
+  --surface: #1b1e29;
+  --surface-raised: #222634;
+  --surface-soft: #171a24;
+  --danger: #ff737e;
+  --success: #55c99a;
 }
 
 * {
@@ -25,6 +28,7 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  background: #11131b;
 }
 
 button,
@@ -98,7 +102,7 @@ h3 {
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: 0 4px 18px rgb(25 35 65 / 4%);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 18%);
 }
 
 form {
@@ -122,9 +126,25 @@ textarea {
   border: 1px solid var(--border);
   border-radius: 9px;
   outline: none;
-  background: #fff;
-  color: inherit;
+  background: #151823;
+  color: #e6e8f0;
   transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #737b8e;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgb(130 120 255 / 16%);
+}
+
+input[type="date"] {
+  color-scheme: dark;
 }
 
 textarea {
@@ -132,11 +152,8 @@ textarea {
   resize: vertical;
 }
 
-input:focus,
-select:focus,
-textarea:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgb(98 88 232 / 12%);
+select {
+  color-scheme: dark;
 }
 
 .button {
@@ -166,22 +183,22 @@ textarea:focus {
 
 .button-secondary {
   border: 1px solid var(--border);
-  background: #fff;
-  color: #42495a;
+  background: var(--surface-raised);
+  color: #dce0eb;
 }
 
 .button-secondary:hover:not(:disabled) {
-  background: #f5f6fa;
+  background: #2b3040;
 }
 
 .button-danger {
-  border: 1px solid #f1d5d8;
-  background: #fff7f7;
-  color: var(--danger);
+  border: 1px solid #63343e;
+  background: #352129;
+  color: #ff929b;
 }
 
 .button-danger:hover:not(:disabled) {
-  background: #ffeded;
+  background: #482630;
 }
 
 .hidden {
@@ -247,7 +264,7 @@ textarea:focus {
   padding: 5px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .navigation-button {
@@ -264,8 +281,8 @@ textarea:focus {
 }
 
 .navigation-button:hover {
-  background: #f5f6fa;
-  color: #202536;
+  background: #2a2e3c;
+  color: #fff;
 }
 
 .navigation-button.active {
@@ -321,7 +338,7 @@ textarea:focus {
   padding: 18px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: #fafaff;
+  background: var(--surface-soft);
 }
 
 .set-form-header {
@@ -380,7 +397,7 @@ textarea:focus {
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .element-form-row .form-field {
@@ -424,7 +441,7 @@ textarea:focus {
 .form-summary {
   padding: 16px;
   border-radius: 10px;
-  background: #f7f8fb;
+  background: var(--surface-soft);
 }
 
 .form-summary .summary-row {
@@ -432,7 +449,7 @@ textarea:focus {
 }
 
 .form-summary .summary-split {
-  background: #fff;
+  background: var(--surface-raised);
 }
 
 .form-summary .summary-split h3 {
@@ -455,13 +472,13 @@ textarea:focus {
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface-soft);
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .order-card[open] {
-  border-color: #d5d1ff;
-  box-shadow: 0 4px 16px rgb(25 35 65 / 5%);
+  border-color: #6259b8;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
 }
 
 .order-card-summary {
@@ -484,7 +501,7 @@ textarea:focus {
 }
 
 .order-card-summary:hover {
-  background: #fafaff;
+  background: #202432;
 }
 
 .order-summary-main {
@@ -502,7 +519,7 @@ textarea:focus {
   align-items: center;
   justify-content: center;
   border-radius: 7px;
-  background: #f1f0ff;
+  background: #302d53;
   color: var(--primary);
   font-size: 0.9rem;
   transition: transform 0.2s;
@@ -540,30 +557,30 @@ textarea:focus {
   flex-shrink: 0;
   padding: 6px 10px;
   border-radius: 20px;
-  background: #f0efff;
-  color: #5146ca;
+  background: #302d53;
+  color: #b6afff;
   font-size: 0.75rem;
   font-weight: 700;
 }
 
 .status-processing {
-  background: #fff4df;
-  color: #95610b;
+  background: #45351f;
+  color: #f2c477;
 }
 
 .status-shipped {
-  background: #e9f2ff;
-  color: #2861a8;
+  background: #203752;
+  color: #8dbfff;
 }
 
 .status-delivered {
-  background: #e8f6ef;
-  color: #21865b;
+  background: #1e3d32;
+  color: #75d6a9;
 }
 
 .status-cancelled {
-  background: #fff0f0;
-  color: #b3313d;
+  background: #45252c;
+  color: #ff929b;
 }
 
 .order-card-content {
@@ -574,7 +591,7 @@ textarea:focus {
 .order-link {
   display: inline-block;
   margin: 14px 0;
-  color: var(--primary);
+  color: #a49cff;
   font-size: 0.82rem;
   text-decoration: none;
 }
@@ -595,7 +612,7 @@ textarea:focus {
 .detail-item {
   padding: 10px;
   border-radius: 9px;
-  background: #f7f8fb;
+  background: var(--surface-raised);
 }
 
 .detail-label {
@@ -622,6 +639,7 @@ textarea:focus {
   padding: 14px;
   border: 1px solid var(--border);
   border-radius: 10px;
+  background: var(--surface);
 }
 
 .set-name {
@@ -674,15 +692,15 @@ textarea:focus {
   margin-top: 5px;
   padding: 3px 7px;
   border-radius: 5px;
-  background: #f0efff;
-  color: #5146ca;
+  background: #302d53;
+  color: #b6afff;
   font-size: 0.7rem;
   font-weight: 650;
 }
 
 .element-owner.friend {
-  background: #fff3e8;
-  color: #a45b20;
+  background: #493324;
+  color: #f0b27d;
 }
 
 .element-price {
@@ -708,7 +726,7 @@ textarea:focus {
 }
 
 .summary-row strong {
-  color: #202536;
+  color: #e6e8f0;
   font-variant-numeric: tabular-nums;
 }
 
@@ -716,7 +734,7 @@ textarea:focus {
   margin-top: 12px;
   padding-top: 10px;
   border-top: 1px solid var(--border);
-  color: #202536;
+  color: #e6e8f0;
   font-size: 0.95rem;
   font-weight: 750;
 }
@@ -725,7 +743,7 @@ textarea:focus {
   margin-top: 14px;
   padding: 12px;
   border-radius: 9px;
-  background: #f7f8fb;
+  background: var(--surface-raised);
 }
 
 .summary-split h3 {
@@ -782,6 +800,8 @@ textarea:focus {
   text-align: center;
 }
 
+/* RESPONSIVE */
+
 @media (max-width: 700px) {
   .element-form-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -815,7 +835,7 @@ textarea:focus {
     position: sticky;
     top: 8px;
     z-index: 5;
-    box-shadow: 0 3px 12px rgb(25 35 65 / 7%);
+    box-shadow: 0 3px 12px rgb(0 0 0 / 25%);
   }
 
   .navigation-button {
