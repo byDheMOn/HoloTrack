@@ -66,6 +66,190 @@
         </button>
       </div>
 
+      <!-- FORMULARIO DE REGISTRO -->
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <h2>Registrar pedido</h2>
+            <p class="section-description">
+              Añade un pedido con todos sus sets y elementos.
+            </p>
+          </div>
+        </div>
+
+        <form id="order-form">
+          <div class="form-section">
+            <h3>Datos del pedido</h3>
+
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="order-number">Número de pedido *</label>
+                <input
+                  id="order-number"
+                  name="order_number"
+                  type="text"
+                  placeholder="Ej. 5231111"
+                  required
+                >
+              </div>
+
+              <div class="form-field">
+                <label for="order-date">Fecha del pedido *</label>
+                <input id="order-date" name="order_date" type="date" required>
+              </div>
+
+              <div class="form-field form-field-full">
+                <label for="order-url">Enlace al pedido</label>
+                <input
+                  id="order-url"
+                  name="order_url"
+                  type="url"
+                  placeholder="https://..."
+                >
+              </div>
+
+              <div class="form-field">
+                <label for="order-status">Estado *</label>
+                <select id="order-status" name="status" required>
+                  <option value="ordered">Pedido realizado</option>
+                  <option value="processing">En preparación</option>
+                  <option value="shipped">Enviado</option>
+                  <option value="delivered">Entregado</option>
+                  <option value="cancelled">Cancelado</option>
+                </select>
+              </div>
+
+              <div class="form-field">
+                <label for="shipping-cost">Gastos de envío (€)</label>
+                <input
+                  id="shipping-cost"
+                  name="shipping_cost"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value="0"
+                  required
+                >
+              </div>
+
+              <div class="form-field">
+                <label for="estimated-delivery-date">Entrega estimada</label>
+                <input
+                  id="estimated-delivery-date"
+                  name="estimated_delivery_date"
+                  type="date"
+                >
+              </div>
+
+              <div class="form-field">
+                <label for="shipped-date">Fecha de envío</label>
+                <input id="shipped-date" name="shipped_date" type="date">
+              </div>
+
+              <div class="form-field">
+                <label for="delivered-date">Fecha de entrega</label>
+                <input id="delivered-date" name="delivered_date" type="date">
+              </div>
+
+              <div class="form-field">
+                <label for="tracking-number">Número de seguimiento</label>
+                <input
+                  id="tracking-number"
+                  name="tracking_number"
+                  type="text"
+                  placeholder="Número de tracking"
+                >
+              </div>
+
+              <div class="form-field form-field-full">
+                <label for="order-notes">Observaciones</label>
+                <textarea
+                  id="order-notes"
+                  name="notes"
+                  rows="3"
+                  placeholder="Notas sobre el pedido..."
+                ></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <div class="section-heading">
+              <div>
+                <h3>Sets y elementos</h3>
+                <p class="section-description">
+                  Cada pedido puede contener varios sets y cada set varios elementos.
+                </p>
+              </div>
+              <button
+                id="add-set-button"
+                class="button button-secondary"
+                type="button"
+              >
+                + Añadir set
+              </button>
+            </div>
+
+            <div id="sets-container" class="sets-form-container"></div>
+          </div>
+
+          <div class="form-section">
+            <h3>Resumen económico</h3>
+            <div id="form-summary" class="form-summary">
+              <p class="summary-row">
+                <span>Tus productos</span>
+                <strong id="preview-user-subtotal">0,00 €</strong>
+              </p>
+              <p class="summary-row">
+                <span>Productos de tu colega</span>
+                <strong id="preview-friend-subtotal">0,00 €</strong>
+              </p>
+              <p class="summary-row">
+                <span>Gastos de envío</span>
+                <strong id="preview-shipping">0,00 €</strong>
+              </p>
+              <p class="summary-row summary-total">
+                <span>Total del pedido</span>
+                <strong id="preview-total">0,00 €</strong>
+              </p>
+
+              <div class="summary-split">
+                <h3>Reparto de gastos</h3>
+                <p class="summary-row">
+                  <span>Tu parte del envío</span>
+                  <strong id="preview-user-shipping">0,00 €</strong>
+                </p>
+                <p class="summary-row">
+                  <span>Envío de tu colega</span>
+                  <strong id="preview-friend-shipping">0,00 €</strong>
+                </p>
+                <p class="summary-row">
+                  <span>Tu total</span>
+                  <strong id="preview-user-total">0,00 €</strong>
+                </p>
+                <p class="summary-row">
+                  <span>Total de tu colega</span>
+                  <strong id="preview-friend-total">0,00 €</strong>
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button
+              id="save-order-button"
+              class="button button-primary"
+              type="submit"
+            >
+              Guardar pedido
+            </button>
+          </div>
+
+          <p idrder-b-message" class="message" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <!-- LISTADO DE PEDIDOS -->
       <section class="panel">
         <div class="orders-heading">
           <div>

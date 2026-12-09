@@ -28,7 +28,9 @@ body {
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
 }
 
@@ -111,7 +113,9 @@ label {
   font-weight: 650;
 }
 
-input {
+input,
+select,
+textarea {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
@@ -123,7 +127,14 @@ input {
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-input:focus {
+textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgb(98 88 232 / 12%);
 }
@@ -163,12 +174,23 @@ input:focus {
   background: #f5f6fa;
 }
 
+.button-danger {
+  border: 1px solid #f1d5d8;
+  background: #fff7f7;
+  color: var(--danger);
+}
+
+.button-danger:hover:not(:disabled) {
+  background: #ffeded;
+}
+
 .hidden {
   display: none !important;
 }
 
 .user-bar,
-.orders-heading {
+.orders-heading,
+.section-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -189,6 +211,19 @@ input:focus {
   overflow-wrap: anywhere;
 }
 
+.section-heading {
+  margin-bottom: 18px;
+}
+
+.section-heading h2,
+.section-heading h3 {
+  margin-bottom: 5px;
+}
+
+.section-heading .section-description {
+  margin-bottom: 0;
+}
+
 .orders-heading {
   margin-bottom: 20px;
 }
@@ -200,6 +235,176 @@ input:focus {
 .orders-heading .section-description {
   margin-bottom: 0;
 }
+
+/* FORMULARIO */
+
+.form-section {
+  padding: 20px 0;
+  border-top: 1px solid var(--border);
+}
+
+.form-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.form-section > h3 {
+  margin-bottom: 16px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.form-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-field label {
+  margin-top: 0;
+}
+
+.form-field-full {
+  grid-column: 1 / -1;
+}
+
+.sets-form-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.set-form-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fafaff;
+}
+
+.set-form-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.set-form-header h4 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.set-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.set-fields .form-field {
+  grid-column: 1 / -1;
+}
+
+.elements-form-section {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border);
+}
+
+.elements-form-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.elements-form-heading h5 {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.elements-form-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.element-form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) 85px 110px 145px auto;
+  align-items: end;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #fff;
+}
+
+.element-form-row .form-field {
+  gap: 5px;
+}
+
+.element-form-row label {
+  font-size: 0.75rem;
+}
+
+.element-form-row input,
+.element-form-row select {
+  min-height: 40px;
+  padding: 8px;
+  font-size: 0.84rem;
+}
+
+.element-form-row .button {
+  min-height: 40px;
+  padding: 8px 10px;
+}
+
+.element-line-total {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-align: right;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.form-actions .button {
+  min-width: 180px;
+}
+
+.form-summary {
+  padding: 16px;
+  border-radius: 10px;
+  background: #f7f8fb;
+}
+
+.form-summary .summary-row {
+  margin-bottom: 9px;
+}
+
+.form-summary .summary-split {
+  background: #fff;
+}
+
+.form-summary .summary-split h3 {
+  margin-bottom: 12px;
+}
+
+.form-summary .summary-total {
+  margin-top: 12px;
+}
+
+/* LISTADO DE PEDIDOS */
 
 .orders-list {
   display: flex;
@@ -453,6 +658,20 @@ input:focus {
   text-align: center;
 }
 
+@media (max-width: 700px) {
+  .element-form-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .element-form-row .form-field:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .element-form-row .button {
+    align-self: end;
+  }
+}
+
 @media (max-width: 520px) {
   .app-container {
     width: min(100% - 24px, 900px);
@@ -463,7 +682,8 @@ input:focus {
     padding: 18px;
   }
 
-  .orders-heading {
+  .orders-heading,
+  .section-heading {
     align-items: flex-start;
   }
 
@@ -471,7 +691,26 @@ input:focus {
     flex-direction: column;
   }
 
-  .order-details {
+  .order-details,
+  .form-grid,
+  .set-fields {
     grid-template-columns: 1fr;
+  }
+
+  .form-field-full,
+  .set-fields .form-field {
+    grid-column: auto;
+  }
+
+  .element-form-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .element-form-row .form-field:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .form-actions .button {
+    width: 100%;
   }
 }

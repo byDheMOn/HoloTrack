@@ -48,6 +48,13 @@ const authMessage = document.getElementById('auth-message');
 const userEmail = document.getElementById('user-email');
 const logoutButton = document.getElementById('logout-button');
 
+const orderForm = document.getElementById('order-form');
+const saveOrderButton = document.getElementById('save-order-button');
+const formMessage = document.getElementById('form-message');
+
+const setsContainer = document.getElementById('sets-container');
+const addSetButton = document.getElementById('add-set-button');
+
 const ordersList = document.getElementById('orders-list');
 const refreshButton = document.getElementById('refresh-button');
 const orderMessage = document.getElementById('order-message');
@@ -110,6 +117,15 @@ function getStatusLabel(status) {
   return statusLabels[status] || status;
 }
 
+function getTodayDate() {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+}
+
 // --------------------------------------------------
 // CÁLCULOS ECONÓMICOS
 // --------------------------------------------------
@@ -137,7 +153,6 @@ function calculateOrder(order) {
   let friendShipping = 0;
 
   if (subtotal > 0) {
-    // Trabajamos en céntimos para evitar errores de redondeo.
     const shippingCents = Math.round(shipping * 100);
     const userSubtotalCents = Math.round(userSubtotal * 100);
     const subtotalCents = Math.round(subtotal * 100);
@@ -146,14 +161,10 @@ function calculateOrder(order) {
       shippingCents * userSubtotalCents / subtotalCents
     ) / 100;
 
-    // El resto se asigna a la otra persona para que
-    // el reparto siempre sume exactamente el envío.
     friendShipping = Math.round(
       (shippingCents / 100 - userShipping) * 100
     ) / 100;
   } else {
-    // Si no hay productos, no podemos calcular proporciones.
-    // Dejamos el envío asignado íntegramente al usuario.
     userShipping = shipping;
   }
 
@@ -169,6 +180,583 @@ function calculateOrder(order) {
     friendTotal: friendSubtotal + friendShipping
   };
 }
+
+// --------------------------------------------------
+// FORMULARIO: CREAR SETS Y ELEMENTOS
+// --------------------------------------------------
+
+function createFormField(labelText, input) {
+  const wrapper = createElement('div', 'form-field');
+  const label = createElement('label', '', labelText);
+
+  label.htmlFor = input.id;
+
+  wrapper.append(label, input);
+
+  return wrapper;
+}
+
+function createInput(type, placeholder, options = {}) {
+  const input = document.createElement('input');
+
+  input.type = type;
+  input.placeholder = placeholder;
+
+  if (options.min !== undefined) {
+    input.min = options.min;
+  }
+
+  if (options.step !== undefined) {
+    input.step = options.step;
+  }
+
+  if (options.value !== undefined) {
+    input.value = options.value;
+  }
+
+  if (options.required) {
+    input.required = true;
+  }
+
+  return input;
+}
+
+function createSetCard() {
+  const setCount = setsContainer.children.length + 1;
+
+  const card = createElement('section', 'set-form-card');
+  card.dataset.set = '';
+
+  const header = createElement('div', 'set-form-header');
+  const title = createElement('h4', '', `Set ${setCount}`);
+
+  const removeButton = createElement(
+    'button',
+    'button button-danger',
+    'Eliminar set'
+  );
+
+  removeButton.type = 'button';
+  removeButton.dataset.removeSet = '';
+
+  header.append(title, removeButton);
+
+  const fields = createElement('div', 'set-fields');
+
+  const nameInput = createInput('text', 'Nombre del set', {
+    required: true
+  });
+
+  nameInput.dataset.setName = '';
+
+  const urlInput = createInput('url', 'https://...');
+  urlInput.dataset.setUrl = '';
+
+  fields.append(
+    createFormField('Nombre del set *', nameInput),
+    createFormField('Enlace del set', urlInput)
+  );
+
+  const elementsSection = createElement(
+    'div',
+    'elements-form-section'
+  );
+
+  const elementsHeading = createElement(
+    'div',
+    'elements-form-heading'
+  );
+
+  const elementsTitle = createElement('h5', '', 'Elementos');
+
+  const addElementButton = createElement(
+    'button',
+    'button button-secondary',
+    '+ Añadir elemento'
+  );
+
+  addElementButton.type = 'button';
+  addElementButton.dataset.addElement = '';
+
+  elementsHeading.append(elementsTitle, addElementButton);
+
+  const elementsList = createElement(
+    'div',
+    'elements-form-list'
+  );
+
+  elementsList.dataset.elements = '';
+
+  elementsSection.append(elementsHeading, elementsList);
+
+  card.append(header, fields, elementsSection);
+
+  setsContainer.appendChild(card);
+
+  createElementRow(elementsList);
+  updateSetTitles();
+  updateFormSummary();
+}
+
+function createElementRow(container) {
+  const row = createElement('div', 'element-form-row');
+  row.dataset.element = '';
+
+  const nameInput = createInput('text', 'Nombre del elemento', {
+    required: true
+  });
+
+  nameInput.dataset.elementName = '';
+
+  const quantityInput = createInput('number', '1', {
+    min: '1',
+    step: '1',
+    value: '1',
+    required: true
+  });
+
+  quantityInput.dataset.quantity = '';
+
+  const priceInput = createInput('number', '0,00', {
+    min: '0',
+    step: '0.01',
+    value: '0',
+    required: true
+  });
+
+  priceInput.dataset.unitPrice = '';
+
+  const ownerSelect = document.createElement('select');
+  ownerSelect.dataset.owner = '';
+
+  const userOption = document.createElement('option');
+  userOption.value = 'false';
+  userOption.textContent = 'Para ti';
+
+  const friendOption = document.createElement('option');
+  friendOption.value = 'true';
+  friendOption.textContent = 'Para tu colega';
+
+  ownerSelect.append(userOption, friendOption);
+
+  const removeButton = createElement(
+    'button',
+    'button button-danger',
+    'Quitar'
+  );
+
+  removeButton.type = 'button';
+  removeButton.dataset.removeElement = '';
+
+  const nameField = createFormField('Elemento *', nameInput);
+  const quantityField = createFormField('Unidades', quantityInput);
+  const priceField = createFormField('Precio (€)', priceInput);
+  const ownerField = createFormField('Destinatario', ownerSelect);
+
+  const total = createElement(
+    'span',
+    'element-line-total',
+    'Importe: 0,00 €'
+  );
+
+  total.dataset.lineTotal = '';
+
+  row.append(
+    nameField,
+    quantityField,
+    priceField,
+    ownerField,
+    removeButton,
+    total
+  );
+
+  container.appendChild(row);
+}
+
+// --------------------------------------------------
+// FORMULARIO: EVENTOS DINÁMICOS
+// --------------------------------------------------
+
+addSetButton.addEventListener('click', () => {
+  createSetCard();
+});
+
+setsContainer.addEventListener('click', (event) => {
+  const removeSetButton = event.target.closest('[data-remove-set]');
+
+  if (removeSetButton) {
+    const setCard = removeSetButton.closest('[data-set]');
+
+    if (setsContainer.children.length <= 1) {
+      setMessage(
+        formMessage,
+        'El pedido debe tener al menos un set.',
+        'error'
+      );
+      return;
+    }
+
+    setCard.remove();
+    updateSetTitles();
+    updateFormSummary();
+    return;
+  }
+
+  const addElementButton = event.target.closest('[data-add-element]');
+
+  if (addElementButton) {
+    const setCard = addElementButton.closest('[data-set]');
+    const elementsList = setCard.querySelector('[data-elements]');
+
+    createElementRow(elementsList);
+    updateFormSummary();
+    return;
+  }
+
+  const removeElementButton = event.target.closest('[data-remove-element]');
+
+  if (removeElementButton) {
+    const elementsList = removeElementButton.closest('[data-elements]');
+
+    if (elementsList.children.length <= 1) {
+      setMessage(
+        formMessage,
+        'Cada set debe tener al menos un elemento.',
+        'error'
+      );
+      return;
+    }
+
+    removeElementButton.closest('[data-element]').remove();
+    updateFormSummary();
+  }
+});
+
+orderForm.addEventListener('input', (event) => {
+  if (
+    event.target.matches(
+      '[data-element-name], [data-quantity], [data-unit-price], [data-owner], #shipping-cost'
+    )
+  ) {
+    updateFormSummary();
+  }
+});
+
+orderForm.addEventListener('change', (event) => {
+  if (
+    event.target.matches(
+      '[data-quantity], [data-unit-price], [data-owner], #shipping-cost'
+    )
+  ) {
+    updateFormSummary();
+  }
+});
+
+function updateSetTitles() {
+  const cards = setsContainer.querySelectorAll('[data-set]');
+
+  cards.forEach((card, index) => {
+    card.querySelector('.set-form-header h4').textContent =
+      `Set ${index + 1}`;
+  });
+}
+
+// --------------------------------------------------
+// FORMULARIO: RESUMEN EN TIEMPO REAL
+// --------------------------------------------------
+
+function getFormItems() {
+  const sets = [];
+
+  setsContainer.querySelectorAll('[data-set]').forEach((setCard) => {
+    const elements = [];
+
+    setCard.querySelectorAll('[data-element]').forEach((row) => {
+      elements.push({
+        quantity: Number(row.querySelector('[data-quantity]').value) || 0,
+        unit_price: Number(row.querySelector('[data-unit-price]').value) || 0,
+        is_for_friend: row.querySelector('[data-owner]').value === 'true'
+      });
+    });
+
+    sets.push({ elementos: elements });
+  });
+
+  return sets;
+}
+
+function updateFormSummary() {
+  const order = {
+    shipping_cost: document.getElementById('shipping-cost').value,
+    sets: getFormItems()
+  };
+
+  const calculation = calculateOrder(order);
+
+  document.getElementById('preview-user-subtotal').textContent =
+    formatCurrency(calculation.userSubtotal);
+
+  document.getElementById('preview-friend-subtotal').textContent =
+    formatCurrency(calculation.friendSubtotal);
+
+  document.getElementById('preview-shipping').textContent =
+    formatCurrency(calculation.shipping);
+
+  document.getElementById('preview-total').textContent =
+    formatCurrency(calculation.total);
+
+  document.getElementById('preview-user-shipping').textContent =
+    formatCurrency(calculation.userShipping);
+
+  document.getElementById('preview-friend-shipping').textContent =
+    formatCurrency(calculation.friendShipping);
+
+  document.getElementById('preview-user-total').textContent =
+    formatCurrency(calculation.userTotal);
+
+  document.getElementById('preview-friend-total').textContent =
+    formatCurrency(calculation.friendTotal);
+
+  setsContainer.querySelectorAll('[data-element]').forEach((row) => {
+    const quantity = Number(row.querySelector('[data-quantity]').value) || 0;
+    const price = Number(row.querySelector('[data-unit-price]').value) || 0;
+
+    row.querySelector('[data-line-total]').textContent =
+      `Importe: ${formatCurrency(quantity * price)}`;
+  });
+}
+
+// --------------------------------------------------
+// FORMULARIO: VALIDACIÓN Y RECOPILACIÓN
+// --------------------------------------------------
+
+function collectOrderData() {
+  const formData = new FormData(orderForm);
+
+  const sets = [];
+
+  setsContainer.querySelectorAll('[data-set]').forEach((setCard) => {
+    const name = setCard.querySelector('[data-set-name]').value.trim();
+    const url = setCard.querySelector('[data-set-url]').value.trim();
+
+    const elementos = [];
+
+    setCard.querySelectorAll('[data-element]').forEach((row) => {
+      elementos.push({
+        name: row.querySelector('[data-element-name]').value.trim(),
+        quantity: Number(row.querySelector('[data-quantity]').value),
+        unit_price: Number(row.querySelector('[data-unit-price]').value),
+        is_for_friend: row.querySelector('[data-owner]').value === 'true'
+      });
+    });
+
+    sets.push({
+      name,
+      url: url || null,
+      elementos
+    });
+  });
+
+  return {
+    order: {
+      order_number: formData.get('order_number').trim(),
+      order_url: formData.get('order_url').trim() || null,
+      status: formData.get('status'),
+      order_date: formData.get('order_date'),
+      estimated_delivery_date:
+        formData.get('estimated_delivery_date') || null,
+      shipped_date: formData.get('shipped_date') || null,
+      delivered_date: formData.get('delivered_date') || null,
+      tracking_number: formData.get('tracking_number').trim() || null,
+      shipping_cost: Number(formData.get('shipping_cost')),
+      notes: formData.get('notes').trim() || null
+    },
+    sets
+  };
+}
+
+function validateOrderData(data) {
+  if (!data.order.order_number) {
+    return 'El número de pedido es obligatorio.';
+  }
+
+  if (!data.order.order_date) {
+    return 'La fecha del pedido es obligatoria.';
+  }
+
+  if (
+    !Number.isFinite(data.order.shipping_cost) ||
+    data.order.shipping_cost < 0
+  ) {
+    return 'Los gastos de envío deben ser un importe válido igual o superior a cero.';
+  }
+
+  if (data.sets.length === 0) {
+    return 'El pedido debe tener al menos un set.';
+  }
+
+  for (let setIndex = 0; setIndex < data.sets.length; setIndex++) {
+    const set = data.sets[setIndex];
+
+    if (!set.name) {
+      return `El set ${setIndex + 1} necesita un nombre.`;
+    }
+
+    if (set.elementos.length === 0) {
+      return `El set ${setIndex + 1} debe tener al menos un elemento.`;
+    }
+
+    for (
+      let itemIndex = 0;
+      itemIndex < set.elementos.length;
+      itemIndex++
+    ) {
+      const item = set.elementos[itemIndex];
+
+      if (!item.name) {
+        return `Falta el nombre de un elemento del set ${setIndex + 1}.`;
+      }
+
+      if (
+        !Number.isInteger(item.quantity) ||
+        item.quantity <= 0
+      ) {
+        return `La cantidad del elemento "${item.name}" debe ser un entero mayor que cero.`;
+      }
+
+      if (
+        !Number.isFinite(item.unit_price) ||
+        item.unit_price < 0
+      ) {
+        return `El precio de "${item.name}" no es válido.`;
+      }
+    }
+  }
+
+  return null;
+}
+
+// --------------------------------------------------
+// FORMULARIO: GUARDAR EN SUPABASE
+// --------------------------------------------------
+
+async function saveOrder(data) {
+  // Primero creamos el pedido.
+  const { data: createdOrder, error: orderError } = await supabase
+    .from('pedidos')
+    .insert(data.order)
+    .select('id')
+    .single();
+
+  if (orderError) {
+    throw new Error(`No se pudo guardar el pedido: ${orderError.message}`);
+  }
+
+  const orderId = createdOrder.id;
+
+  try {
+    // Después creamos los sets.
+    for (const set of data.sets) {
+      const { data: createdSet, error: setError } = await supabase
+        .from('sets')
+        .insert({
+          order_id: orderId,
+          name: set.name,
+          url: set.url
+        })
+        .select('id')
+        .single();
+
+      if (setError) {
+        throw new Error(`No se pudo guardar el set "${set.name}": ${setError.message}`);
+      }
+
+      // Por último creamos los elementos de cada set.
+      const elementsToInsert = set.elementos.map((item) => ({
+        set_id: createdSet.id,
+        name: item.name,
+        quantity: item.quantity,
+        unit_price: item.unit_price,
+        is_for_friend: item.is_for_friend
+      }));
+
+      const { error: elementsError } = await supabase
+        .from('elementos')
+        .insert(elementsToInsert);
+
+      if (elementsError) {
+        throw new Error(
+          `No se pudieron guardar los elementos del set "${set.name}": ${elementsError.message}`
+        );
+      }
+    }
+  } catch (error) {
+    // Si falla algún paso, intentamos borrar el pedido y sus datos asociados.
+    const { error: rollbackError } = await supabase
+      .from('pedidos')
+      .delete()
+      .eq('id', orderId);
+
+    if (rollbackError) {
+      throw new Error(
+        `${error.message}. Además, no se pudo limpiar el pedido incompleto: ${rollbackError.message}. Comprueba los datos en Supabase.`
+      );
+    }
+
+    throw new Error(
+      `${error.message}. Se ha eliminado el pedido incompleto.`
+    );
+  }
+}
+
+orderForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+
+  setMessage(formMessage);
+
+  if (!orderForm.reportValidity()) {
+    return;
+  }
+
+  const data = collectOrderData();
+  const validationError = validateOrderData(data);
+
+  if (validationError) {
+    setMessage(formMessage, validationError, 'error');
+    return;
+  }
+
+  setLoading(saveOrderButton, true, 'Guardando pedido...');
+
+  try {
+    await saveOrder(data);
+
+    setMessage(
+      formMessage,
+      'Pedido guardado correctamente.',
+      'success'
+    );
+
+    orderForm.reset();
+    setsContainer.replaceChildren();
+
+    document.getElementById('order-date').value = getTodayDate();
+    document.getElementById('shipping-cost').value = '0';
+
+    createSetCard();
+    updateFormSummary();
+
+    await loadOrders();
+  } catch (error) {
+    setMessage(
+      formMessage,
+      error.message,
+      'error'
+    );
+  } finally {
+    setLoading(saveOrderButton, false);
+  }
+});
 
 // --------------------------------------------------
 // AUTENTICACIÓN
@@ -194,6 +782,7 @@ async function handleAuthState(session) {
     ordersList.replaceChildren();
 
     setMessage(orderMessage);
+    setMessage(formMessage);
   }
 }
 
@@ -358,7 +947,6 @@ function createOrderElement(order) {
   );
 
   header.append(headingInfo, status);
-
   card.appendChild(header);
 
   // Fechas y seguimiento
@@ -422,7 +1010,7 @@ function appendDetail(container, label, value) {
 }
 
 // --------------------------------------------------
-// SETS Y ELEMENTOS
+// SETS Y ELEMENTOS DEL LISTADO
 // --------------------------------------------------
 
 function createSetElement(set) {
@@ -498,7 +1086,7 @@ function createItemElement(item) {
 }
 
 // --------------------------------------------------
-// RESUMEN ECONÓMICO
+// RESUMEN ECONÓMICO DEL LISTADO
 // --------------------------------------------------
 
 function createOrderSummary(calculation) {
@@ -561,6 +1149,12 @@ refreshButton.addEventListener('click', async () => {
 // --------------------------------------------------
 
 async function initializeApp() {
+  // Fecha actual por defecto en el formulario.
+  document.getElementById('order-date').value = getTodayDate();
+
+  // Añadimos un set y un elemento iniciales.
+  createSetCard();
+
   const { data, error } = await supabase.auth.getSession();
 
   if (error) {
