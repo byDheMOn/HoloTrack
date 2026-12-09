@@ -19,6 +19,21 @@ const currencyFormatter = new Intl.NumberFormat('es-ES', {
   currency: 'EUR'
 });
 
+const dateFormatter = new Intl.DateTimeFormat('es-ES', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  timeZone: 'UTC'
+});
+
+const statusLabels = {
+  ordered: 'Pedido realizado',
+  processing: 'En preparación',
+  shipped: 'Enviado',
+  delivered: 'Entregado',
+  cancelled: 'Cancelado'
+};
+
 // --------------------------------------------------
 // ELEMENTOS DEL DOM
 // --------------------------------------------------
@@ -33,12 +48,9 @@ const authMessage = document.getElementById('auth-message');
 const userEmail = document.getElementById('user-email');
 const logoutButton = document.getElementById('logout-button');
 
-const orderForm = document.getElementById('order-form');
-const saveButton = document.getElementById('save-button');
-const orderMessage = document.getElementById('order-message');
-
 const ordersList = document.getElementById('orders-list');
 const refreshButton = document.getElementById('refresh-button');
+const orderMessage = document.getElementById('order-message');
 
 // --------------------------------------------------
 // UTILIDADES
@@ -64,7 +76,7 @@ function setLoading(button, loading, loadingText = 'Procesando...') {
   }
 }
 
-function createElement(tag, className, text = '') {
+function createElement(tag, className = '', text = '') {
   const element = document.createElement(tag);
 
   if (className) {
@@ -74,6 +86,88 @@ function createElement(tag, className, text = '') {
   element.textContent = text;
 
   return element;
+}
+
+function formatCurrency(value) {
+  return currencyFormatter.format(Number(value) || 0);
+}
+
+function formatDate(value) {
+  if (!value) {
+    return 'No indicada';
+  }
+
+  const date = new Date(`${value}T00:00:00Z`);
+
+  if (Number.isNaN(date.getTime())) {
+    return 'Fecha no válida';
+  }
+
+  return dateFormatter.format(date);
+}
+
+function getStatusLabel(status) {
+  return statusLabels[status] || status;
+}
+
+// --------------------------------------------------
+// CÁLCULOS ECONÓMICOS
+// --------------------------------------------------
+
+function calculateOrder(order) {
+  let userSubtotal = 0;
+  let friendSubtotal = 0;
+
+  for (const set of order.sets || []) {
+    for (const item of set.elementos || []) {
+      const lineTotal = Number(item.quantity) * Number(item.unit_price);
+
+      if (item.is_for_friend) {
+        friendSubtotal += lineTotal;
+      } else {
+        userSubtotal += lineTotal;
+      }
+    }
+  }
+
+  const subtotal = userSubtotal + friendSubtotal;
+  const shipping = Number(order.shipping_cost) || 0;
+
+  let userShipping = 0;
+  let friendShipping = 0;
+
+  if (subtotal > 0) {
+    // Trabajamos en céntimos para evitar errores de redondeo.
+    const shippingCents = Math.round(shipping * 100);
+    const userSubtotalCents = Math.round(userSubtotal * 100);
+    const subtotalCents = Math.round(subtotal * 100);
+
+    userShipping = Math.round(
+      shippingCents * userSubtotalCents / subtotalCents
+    ) / 100;
+
+    // El resto se asigna a la otra persona para que
+    // el reparto siempre sume exactamente el envío.
+    friendShipping = Math.round(
+      (shippingCents / 100 - userShipping) * 100
+    ) / 100;
+  } else {
+    // Si no hay productos, no podemos calcular proporciones.
+    // Dejamos el envío asignado íntegramente al usuario.
+    userShipping = shipping;
+  }
+
+  return {
+    userSubtotal,
+    friendSubtotal,
+    subtotal,
+    shipping,
+    total: subtotal + shipping,
+    userShipping,
+    friendShipping,
+    userTotal: userSubtotal + userShipping,
+    friendTotal: friendSubtotal + friendShipping
+  };
 }
 
 // --------------------------------------------------
@@ -90,6 +184,7 @@ async function handleAuthState(session) {
     userEmail.textContent = user.email || 'Usuario autenticado';
 
     setMessage(authMessage);
+
     await loadOrders();
   } else {
     authSection.classList.remove('hidden');
@@ -101,10 +196,6 @@ async function handleAuthState(session) {
     setMessage(orderMessage);
   }
 }
-
-// Escuchamos los cambios de sesión.
-// Diferimos el trabajo para evitar operaciones asíncronas
-// dentro del callback interno de autenticación de Supabase.
 
 supabase.auth.onAuthStateChange((event, session) => {
   setTimeout(() => {
@@ -121,7 +212,6 @@ loginForm.addEventListener('submit', async (event) => {
   const password = document.getElementById('password').value;
 
   setMessage(authMessage);
-
   setLoading(loginButton, true, 'Iniciando sesión...');
 
   const { error } = await supabase.auth.signInWithPassword({
@@ -173,9 +263,34 @@ async function loadOrders() {
   refreshButton.disabled = true;
 
   const { data: orders, error } = await supabase
-    .from('pedidos_prueba')
-    .select('id, producto, tienda, precio, created_at')
-    .order('created_at', { ascending: false });
+    .from('pedidos')
+    .select(`
+      id,
+      order_number,
+      order_url,
+      status,
+      order_date,
+      estimated_delivery_date,
+      shipped_date,
+      delivered_date,
+      tracking_number,
+      shipping_cost,
+      notes,
+      created_at,
+      sets (
+        id,
+        name,
+        url,
+        elementos (
+          id,
+          name,
+          quantity,
+          unit_price,
+          is_for_friend
+        )
+      )
+    `)
+    .order('order_date', { ascending: false });
 
   refreshButton.disabled = false;
 
@@ -209,145 +324,227 @@ async function loadOrders() {
 // --------------------------------------------------
 
 function createOrderElement(order) {
-  const item = createElement('article', 'order-item');
+  const card = createElement('article', 'order-card');
 
-  const info = createElement('div', 'order-info');
+  const header = createElement('div', 'order-card-header');
+  const headingInfo = createElement('div');
 
-  const product = createElement(
-    'strong',
-    '',
-    order.producto
+  const orderNumber = createElement(
+    'h3',
+    'order-number',
+    `Pedido #${order.order_number}`
   );
 
-  const store = createElement(
+  const orderDate = createElement(
     'p',
-    'order-store',
-    order.tienda || 'Tienda no indicada'
+    'order-date',
+    `Realizado el ${formatDate(order.order_date)}`
   );
 
-  info.append(product, store);
+  headingInfo.append(orderNumber, orderDate);
 
-  const price = createElement(
+  if (order.order_url) {
+    const link = createElement('a', 'order-link', 'Ver pedido original');
+    link.href = order.order_url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    headingInfo.appendChild(link);
+  }
+
+  const status = createElement(
     'span',
-    'order-price',
-    currencyFormatter.format(Number(order.precio))
+    `status-badge status-${order.status}`,
+    getStatusLabel(order.status)
   );
 
-  const deleteButton = createElement(
-    'button',
-    'delete-button',
-    'Eliminar'
+  header.append(headingInfo, status);
+
+  card.appendChild(header);
+
+  // Fechas y seguimiento
+
+  const details = createElement('div', 'order-details');
+
+  appendDetail(details, 'Entrega estimada', formatDate(order.estimated_delivery_date));
+  appendDetail(details, 'Fecha de envío', formatDate(order.shipped_date));
+  appendDetail(details, 'Fecha de entrega', formatDate(order.delivered_date));
+  appendDetail(details, 'Número de tracking', order.tracking_number || 'No disponible');
+
+  card.appendChild(details);
+
+  // Sets y elementos
+
+  const setList = createElement('div', 'set-list');
+
+  if (!order.sets || order.sets.length === 0) {
+    setList.appendChild(
+      createElement('p', 'empty-state', 'Este pedido todavía no tiene sets.')
+    );
+  } else {
+    order.sets.forEach((set) => {
+      setList.appendChild(createSetElement(set));
+    });
+  }
+
+  card.appendChild(setList);
+
+  // Resumen económico
+
+  const calculation = calculateOrder(order);
+  const summary = createOrderSummary(calculation);
+
+  card.appendChild(summary);
+
+  // Observaciones
+
+  if (order.notes) {
+    const notes = createElement(
+      'p',
+      'order-date',
+      `Observaciones: ${order.notes}`
+    );
+
+    card.appendChild(notes);
+  }
+
+  return card;
+}
+
+function appendDetail(container, label, value) {
+  const item = createElement('div', 'detail-item');
+
+  item.append(
+    createElement('span', 'detail-label', label),
+    createElement('span', 'detail-value', value)
   );
 
-  deleteButton.type = 'button';
-
-  deleteButton.addEventListener('click', async () => {
-    await deleteOrder(order.id, deleteButton);
-  });
-
-  item.append(info, price, deleteButton);
-
-  return item;
+  container.appendChild(item);
 }
 
 // --------------------------------------------------
-// PEDIDOS: GUARDAR
+// SETS Y ELEMENTOS
 // --------------------------------------------------
 
-orderForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
+function createSetElement(set) {
+  const card = createElement('section', 'set-card');
 
-  const product = document.getElementById('product').value.trim();
-  const store = document.getElementById('store').value.trim();
-  const price = document.getElementById('price').value;
+  const heading = createElement('h3', 'set-name', set.name);
 
-  if (!product) {
-    setMessage(orderMessage, 'Introduce el nombre del producto.', 'error');
-    return;
+  if (set.url) {
+    const link = createElement('a', '', set.name);
+    link.href = set.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    heading.replaceChildren(link);
   }
 
-  if (price === '' || !Number.isFinite(Number(price)) || Number(price) < 0) {
-    setMessage(orderMessage, 'Introduce un precio válido.', 'error');
-    return;
-  }
+  card.appendChild(heading);
 
-  setMessage(orderMessage);
+  const elementList = createElement('div', 'element-list');
 
-  setLoading(saveButton, true, 'Guardando...');
-
-  const { error } = await supabase
-    .from('pedidos_prueba')
-    .insert({
-      producto: product,
-      tienda: store || null,
-      precio: Number(price)
+  if (!set.elementos || set.elementos.length === 0) {
+    elementList.appendChild(
+      createElement('p', 'order-date', 'Este set no tiene elementos.')
+    );
+  } else {
+    set.elementos.forEach((item) => {
+      elementList.appendChild(createItemElement(item));
     });
-
-  setLoading(saveButton, false);
-
-  if (error) {
-    setMessage(
-      orderMessage,
-      `No se pudo guardar el pedido: ${error.message}`,
-      'error'
-    );
-    return;
   }
 
-  orderForm.reset();
+  card.appendChild(elementList);
 
-  document.getElementById('price').value = '0';
+  return card;
+}
 
-  setMessage(
-    orderMessage,
-    'Pedido guardado correctamente.',
-    'success'
+function createItemElement(item) {
+  const row = createElement('div', 'element-item');
+
+  const info = createElement('div', 'element-info');
+
+  const name = createElement(
+    'span',
+    'element-name',
+    item.name
   );
 
-  await loadOrders();
-});
+  const meta = createElement(
+    'span',
+    'element-meta',
+    `${item.quantity} × ${formatCurrency(item.unit_price)}`
+  );
+
+  const owner = createElement(
+    'span',
+    item.is_for_friend
+      ? 'element-owner friend'
+      : 'element-owner',
+    item.is_for_friend ? 'Para tu colega' : 'Para ti'
+  );
+
+  info.append(name, meta, owner);
+
+  const lineTotal = Number(item.quantity) * Number(item.unit_price);
+
+  const price = createElement(
+    'span',
+    'element-price',
+    formatCurrency(lineTotal)
+  );
+
+  row.append(info, price);
+
+  return row;
+}
 
 // --------------------------------------------------
-// PEDIDOS: ELIMINAR
+// RESUMEN ECONÓMICO
 // --------------------------------------------------
 
-async function deleteOrder(orderId, button) {
-  const confirmed = window.confirm(
-    '¿Seguro que quieres eliminar este pedido?'
+function createOrderSummary(calculation) {
+  const summary = createElement('div', 'order-summary');
+
+  summary.append(
+    createSummaryRow('Tus productos', calculation.userSubtotal),
+    createSummaryRow('Productos de tu colega', calculation.friendSubtotal),
+    createSummaryRow('Subtotal', calculation.subtotal),
+    createSummaryRow('Gastos de envío', calculation.shipping)
   );
 
-  if (!confirmed) {
-    return;
-  }
+  const total = createElement('div', 'summary-row summary-total');
 
-  button.disabled = true;
-  button.textContent = 'Eliminando...';
-
-  const { error } = await supabase
-    .from('pedidos_prueba')
-    .delete()
-    .eq('id', orderId);
-
-  if (error) {
-    button.disabled = false;
-    button.textContent = 'Eliminar';
-
-    setMessage(
-      orderMessage,
-      `No se pudo eliminar el pedido: ${error.message}`,
-      'error'
-    );
-
-    return;
-  }
-
-  setMessage(
-    orderMessage,
-    'Pedido eliminado correctamente.',
-    'success'
+  total.append(
+    createElement('span', '', 'Total del pedido'),
+    createElement('strong', '', formatCurrency(calculation.total))
   );
 
-  await loadOrders();
+  summary.appendChild(total);
+
+  const split = createElement('div', 'summary-split');
+
+  split.appendChild(createElement('h3', '', 'Reparto de gastos'));
+
+  split.append(
+    createSummaryRow('Tu parte del envío', calculation.userShipping),
+    createSummaryRow('Parte del envío de tu colega', calculation.friendShipping),
+    createSummaryRow('Tu total', calculation.userTotal),
+    createSummaryRow('Total de tu colega', calculation.friendTotal)
+  );
+
+  summary.appendChild(split);
+
+  return summary;
+}
+
+function createSummaryRow(label, amount) {
+  const row = createElement('div', 'summary-row');
+
+  row.append(
+    createElement('span', '', label),
+    createElement('strong', '', formatCurrency(amount))
+  );
+
+  return row;
 }
 
 // --------------------------------------------------
@@ -358,3 +555,24 @@ refreshButton.addEventListener('click', async () => {
   setMessage(orderMessage);
   await loadOrders();
 });
+
+// --------------------------------------------------
+// INICIO
+// --------------------------------------------------
+
+async function initializeApp() {
+  const { data, error } = await supabase.auth.getSession();
+
+  if (error) {
+    setMessage(
+      authMessage,
+      `No se pudo comprobar la sesión: ${error.message}`,
+      'error'
+    );
+    return;
+  }
+
+  await handleAuthState(data.session);
+}
+
+initializeApp();
