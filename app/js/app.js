@@ -57,6 +57,7 @@ const createOrderView = document.getElementById('create-order-view');
 const orderForm = document.getElementById('order-form');
 const orderFormTitle = document.getElementById('order-form-title');
 const saveOrderButton = document.getElementById('save-order-button');
+const resetFormButton = document.getElementById('reset-form-button');
 const cancelEditButton = document.getElementById('cancel-edit-button');
 const formMessage = document.getElementById('form-message');
 
@@ -73,6 +74,99 @@ const orderMessage = document.getElementById('order-message');
 
 let ordersCache = [];
 let editingOrderId = null;
+
+// Control del estado de autenticación.
+// Evita reiniciar la vista cuando Supabase renueva la sesión.
+let authInitialized = false;
+let authenticatedUserId = null;
+
+// --------------------------------------------------
+// CONFIRMACIÓN PROPIA DE HOLOTRACKER
+// --------------------------------------------------
+
+function confirmInApp({
+  title = 'Confirmar acción',
+  message = '¿Quieres continuar?',
+  confirmText = 'Confirmar',
+  cancelText = 'Cancelar',
+  danger = false
+} = {}) {
+  return new Promise((resolve) => {
+    const overlay = createElement('div', 'confirmation-overlay');
+    overlay.setAttribute('role', 'presentation');
+
+    const dialog = createElement('section', 'confirmation-dialog');
+    dialog.setAttribute('role', 'alertdialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-labelledby', 'confirmation-title');
+    dialog.setAttribute('aria-describedby', 'confirmation-message');
+
+    const heading = createElement('h2', '', title);
+    heading.id = 'confirmation-title';
+
+    const description = createElement('p', '', message);
+    description.id = 'confirmation-message';
+
+    const actions = createElement('div', 'confirmation-actions');
+
+    const cancelButton = createElement(
+      'button',
+      'button button-secondary',
+      cancelText
+    );
+
+    cancelButton.type = 'button';
+
+    const confirmButton = createElement(
+      'button',
+      danger ? 'button button-danger' : 'button button-primary',
+      confirmText
+    );
+
+    confirmButton.type = 'button';
+
+    actions.append(cancelButton, confirmButton);
+    dialog.append(heading, description, actions);
+    overlay.appendChild(dialog);
+
+    function close(result) {
+      document.removeEventListener('keydown', handleKeydown);
+      overlay.remove();
+      resolve(result);
+    }
+
+    function handleKeydown(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close(false);
+      }
+
+      if (event.key === 'Tab') {
+        event.preventDefault();
+
+        if (document.activeElement === cancelButton) {
+          confirmButton.focus();
+        } else {
+          cancelButton.focus();
+        }
+      }
+    }
+
+    cancelButton.addEventListener('click', () => close(false));
+    confirmButton.addEventListener('click', () => close(true));
+
+    overlay.addEventListener('click', (event) => {
+      if (event.target === overlay) {
+        close(false);
+      }
+    });
+
+    document.addEventListener('keydown', handleKeydown);
+
+    document.body.appendChild(overlay);
+    confirmButton.focus();
+  });
+}
 
 // --------------------------------------------------
 // NAVEGACIÓN ENTRE VISTAS
@@ -95,18 +189,17 @@ function showView(view) {
   } else {
     setMessage(orderMessage);
   }
-
-  window.scrollTo({
-    top: 0,
-    behavior: 'smooth'
-  });
 }
 
-showOrdersButton.addEventListener('click', () => {
+showOrdersButton.addEventListener('click', async () => {
   if (editingOrderId !== null) {
-    const confirmed = window.confirm(
-      'Estás editando un pedido. ¿Quieres salir sin guardar los cambios?'
-    );
+    const confirmed = await confirmInApp({
+      title: 'Salir de la edición',
+      message: 'Estás editando un pedido. ¿Quieres salir sin guardar los cambios?',
+      confirmText: 'Salir sin guardar',
+      cancelText: 'Seguir editando',
+      danger: true
+    });
 
     if (!confirmed) {
       return;
@@ -119,12 +212,8 @@ showOrdersButton.addEventListener('click', () => {
 });
 
 showCreateButton.addEventListener('click', () => {
-  if (editingOrderId !== null) {
-    showView('create');
-    return;
-  }
-
-  resetOrderForm();
+  // Cambiar a la vista de creación no debe reiniciar el formulario.
+  // Así se conserva cualquier pedido que se esté preparando.
   showView('create');
 });
 
@@ -291,13 +380,40 @@ function createInput(type, placeholder, options = {}) {
 }
 
 function createSetCard(setData = null) {
+  // Al crear un set nuevo, plegamos los anteriores.
+  setsContainer.querySelectorAll('[data-set]').forEach((existingCard) => {
+    existingCard.classList.add('is-collapsed');
+
+    const existingToggle = existingCard.querySelector('[data-toggle-set]');
+
+    if (existingToggle) {
+      existingToggle.setAttribute('aria-expanded', 'false');
+    }
+  });
+
   const setCount = setsContainer.children.length + 1;
 
   const card = createElement('section', 'set-form-card');
   card.dataset.set = '';
 
+  // Cabecera del set.
   const header = createElement('div', 'set-form-header');
+
+  const collapseButton = createElement(
+    'button',
+    'set-collapse-button',
+    ''
+  );
+
+  collapseButton.type = 'button';
+  collapseButton.dataset.toggleSet = '';
+  collapseButton.setAttribute('aria-expanded', 'true');
+
+  const icon = createElement('span', 'set-collapse-icon', '›');
+
   const title = createElement('h4', '', `Set ${setCount}`);
+
+  collapseButton.append(icon, title);
 
   const removeButton = createElement(
     'button',
@@ -308,7 +424,10 @@ function createSetCard(setData = null) {
   removeButton.type = 'button';
   removeButton.dataset.removeSet = '';
 
-  header.append(title, removeButton);
+  header.append(collapseButton, removeButton);
+
+  // Contenido plegable.
+  const content = createElement('div', 'set-form-content');
 
   const fields = createElement('div', 'set-fields');
 
@@ -347,7 +466,9 @@ function createSetCard(setData = null) {
   elementsList.dataset.elements = '';
 
   elementsSection.append(elementsHeading, elementsList);
-  card.append(header, fields, elementsSection);
+
+  content.append(fields, elementsSection);
+  card.append(header, content);
 
   setsContainer.appendChild(card);
 
@@ -446,9 +567,34 @@ function createElementRow(container, itemData = null) {
 
 addSetButton.addEventListener('click', () => {
   createSetCard();
+
+  const newSet = setsContainer.lastElementChild;
+
+  newSet.scrollIntoView({
+    behavior: 'smooth',
+    block: 'center'
+  });
+
+  newSet.querySelector('[data-set-name]').focus({
+    preventScroll: true
+  });
 });
 
 setsContainer.addEventListener('click', (event) => {
+  const toggleSetButton = event.target.closest('[data-toggle-set]');
+
+  if (toggleSetButton) {
+    const setCard = toggleSetButton.closest('[data-set]');
+    const isCollapsed = setCard.classList.toggle('is-collapsed');
+
+    toggleSetButton.setAttribute(
+      'aria-expanded',
+      String(!isCollapsed)
+    );
+
+    return;
+  }
+
   const removeSetButton = event.target.closest('[data-remove-set]');
 
   if (removeSetButton) {
@@ -499,6 +645,13 @@ setsContainer.addEventListener('click', (event) => {
   }
 });
 
+// Actualizar el título del set mientras se escribe su nombre.
+setsContainer.addEventListener('input', (event) => {
+  if (event.target.matches('[data-set-name]')) {
+    updateSetTitles();
+  }
+});
+
 orderForm.addEventListener('input', (event) => {
   if (
     event.target.matches(
@@ -523,8 +676,11 @@ function updateSetTitles() {
   const cards = setsContainer.querySelectorAll('[data-set]');
 
   cards.forEach((card, index) => {
-    card.querySelector('.set-form-header h4').textContent =
-      `Set ${index + 1}`;
+    const title = card.querySelector('.set-form-header h4');
+    const nameInput = card.querySelector('[data-set-name]');
+    const setName = nameInput?.value.trim();
+
+    title.textContent = setName || `Set ${index + 1}`;
   });
 }
 
@@ -723,6 +879,26 @@ function resetOrderForm() {
   updateFormSummary();
 }
 
+// Reiniciar el formulario manualmente.
+// No modifica ningún pedido que ya esté guardado en Supabase.
+resetFormButton.addEventListener('click', async () => {
+  const confirmed = await confirmInApp({
+    title: 'Reiniciar formulario',
+    message: editingOrderId !== null
+      ? 'Estás editando un pedido. Si reinicias, perderás los cambios que no hayas guardado. El pedido original no se modificará. ¿Quieres continuar?'
+      : 'Se borrarán todos los datos introducidos en el formulario. ¿Quieres continuar?',
+    confirmText: 'Reiniciar',
+    cancelText: 'Seguir editando',
+    danger: true
+  });
+
+  if (!confirmed) {
+    return;
+  }
+
+  resetOrderForm();
+});
+
 function cancelEdit() {
   resetOrderForm();
   showView('orders');
@@ -905,6 +1081,7 @@ orderForm.addEventListener('submit', async (event) => {
     isEditing ? 'Guardando cambios...' : 'Guardando pedido...'
   );
 
+  resetFormButton.disabled = true;
   cancelEditButton.disabled = true;
 
   try {
@@ -930,6 +1107,7 @@ orderForm.addEventListener('submit', async (event) => {
     setMessage(formMessage, error.message, 'error');
   } finally {
     setLoading(saveOrderButton, false);
+    resetFormButton.disabled = false;
     cancelEditButton.disabled = false;
   }
 });
@@ -939,7 +1117,15 @@ orderForm.addEventListener('submit', async (event) => {
 // --------------------------------------------------
 
 async function handleAuthState(session) {
-  const user = session?.user;
+  const user = session?.user || null;
+  const nextUserId = user?.id || null;
+
+  // Comprobamos si realmente ha cambiado el usuario autenticado.
+  const authenticationChanged =
+    !authInitialized || authenticatedUserId !== nextUserId;
+
+  authInitialized = true;
+  authenticatedUserId = nextUserId;
 
   if (user) {
     authSection.classList.add('hidden');
@@ -949,20 +1135,30 @@ async function handleAuthState(session) {
 
     setMessage(authMessage);
 
-    await loadOrders();
-    showView('orders');
+    // Solo cargamos pedidos y mostramos la vista inicial
+    // cuando se inicia una sesión nueva.
+    //
+    // Las renovaciones de token y otros eventos de Supabase
+    // no deben cambiar la vista actual ni tocar el formulario.
+    if (authenticationChanged) {
+      await loadOrders();
+      showView('orders');
+    }
   } else {
     authSection.classList.remove('hidden');
     appSection.classList.add('hidden');
 
     userEmail.textContent = '';
-    ordersList.replaceChildren();
 
-    ordersCache = [];
-    resetOrderForm();
+    if (authenticationChanged) {
+      ordersList.replaceChildren();
 
-    setMessage(orderMessage);
-    setMessage(formMessage);
+      ordersCache = [];
+      resetOrderForm();
+
+      setMessage(orderMessage);
+      setMessage(formMessage);
+    }
   }
 }
 
@@ -1105,9 +1301,13 @@ async function deleteOrder(orderId, actionButton) {
     return;
   }
 
-  const confirmed = window.confirm(
-    `¿Seguro que quieres eliminar el pedido #${order.order_number}?\n\nSe eliminarán también todos sus sets y elementos. Esta acción no se puede deshacer.`
-  );
+  const confirmed = await confirmInApp({
+    title: 'Eliminar pedido',
+    message: `¿Seguro que quieres eliminar el pedido #${order.order_number}?\n\nSe eliminarán también todos sus sets y elementos. Esta acción no se puede deshacer.`,
+    confirmText: 'Eliminar pedido',
+    cancelText: 'Cancelar',
+    danger: true
+  });
 
   if (!confirmed) {
     return;
