@@ -1,0 +1,13 @@
+{
+  "name": "pedido-tracker",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Aplicación web personal para gestionar y hacer seguimiento de pedidos online.",
+  "license": "UNLICENSED",
+  "project": {
+    "type": "static-web-app",
+    "frontend": "HTML, CSS, JavaScript",
+    "storage": "Supabase",
+    "hosting": "GitHub Pages"
+  }
+}
