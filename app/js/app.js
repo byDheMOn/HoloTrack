@@ -48,6 +48,12 @@ const authMessage = document.getElementById('auth-message');
 const userEmail = document.getElementById('user-email');
 const logoutButton = document.getElementById('logout-button');
 
+const showOrdersButton = document.getElementById('show-orders-button');
+const showCreateButton = document.getElementById('show-create-button');
+
+const ordersView = document.getElementById('orders-view');
+const createOrderView = document.getElementById('create-order-view');
+
 const orderForm = document.getElementById('order-form');
 const orderFormTitle = document.getElementById('order-form-title');
 const saveOrderButton = document.getElementById('save-order-button');
@@ -67,6 +73,60 @@ const orderMessage = document.getElementById('order-message');
 
 let ordersCache = [];
 let editingOrderId = null;
+
+// --------------------------------------------------
+// NAVEGACIÓN ENTRE VISTAS
+// --------------------------------------------------
+
+function showView(view) {
+  const showingOrders = view === 'orders';
+
+  ordersView.classList.toggle('hidden', !showingOrders);
+  createOrderView.classList.toggle('hidden', showingOrders);
+
+  showOrdersButton.classList.toggle('active', showingOrders);
+  showCreateButton.classList.toggle('active', !showingOrders);
+
+  showOrdersButton.setAttribute('aria-pressed', String(showingOrders));
+  showCreateButton.setAttribute('aria-pressed', String(!showingOrders));
+
+  if (showingOrders) {
+    setMessage(formMessage);
+  } else {
+    setMessage(orderMessage);
+  }
+
+  window.scrollTo({
+    top: 0,
+    behavior: 'smooth'
+  });
+}
+
+showOrdersButton.addEventListener('click', () => {
+  if (editingOrderId !== null) {
+    const confirmed = window.confirm(
+      'Estás editando un pedido. ¿Quieres salir sin guardar los cambios?'
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    resetOrderForm();
+  }
+
+  showView('orders');
+});
+
+showCreateButton.addEventListener('click', () => {
+  if (editingOrderId !== null) {
+    showView('create');
+    return;
+  }
+
+  resetOrderForm();
+  showView('create');
+});
 
 // --------------------------------------------------
 // UTILIDADES
@@ -268,16 +328,8 @@ function createSetCard(setData = null) {
     createFormField('Enlace del set', urlInput)
   );
 
-  const elementsSection = createElement(
-    'div',
-    'elements-form-section'
-  );
-
-  const elementsHeading = createElement(
-    'div',
-    'elements-form-heading'
-  );
-
+  const elementsSection = createElement('div', 'elements-form-section');
+  const elementsHeading = createElement('div', 'elements-form-heading');
   const elementsTitle = createElement('h5', '', 'Elementos');
 
   const addElementButton = createElement(
@@ -291,15 +343,10 @@ function createSetCard(setData = null) {
 
   elementsHeading.append(elementsTitle, addElementButton);
 
-  const elementsList = createElement(
-    'div',
-    'elements-form-list'
-  );
-
+  const elementsList = createElement('div', 'elements-form-list');
   elementsList.dataset.elements = '';
 
   elementsSection.append(elementsHeading, elementsList);
-
   card.append(header, fields, elementsSection);
 
   setsContainer.appendChild(card);
@@ -357,7 +404,6 @@ function createElementRow(container, itemData = null) {
   friendOption.textContent = 'Para tu colega';
 
   ownerSelect.append(userOption, friendOption);
-
   ownerSelect.value = itemData?.is_for_friend ? 'true' : 'false';
 
   const removeButton = createElement(
@@ -553,7 +599,6 @@ function updateFormSummary() {
 
 function collectOrderData() {
   const formData = new FormData(orderForm);
-
   const sets = [];
 
   setsContainer.querySelectorAll('[data-set]').forEach((setCard) => {
@@ -638,10 +683,7 @@ function validateOrderData(data) {
         return `Falta el nombre de un elemento del set ${setIndex + 1}.`;
       }
 
-      if (
-        !Number.isInteger(item.quantity) ||
-        item.quantity <= 0
-      ) {
+      if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
         return `La cantidad del elemento "${item.name}" debe ser un entero mayor que cero.`;
       }
 
@@ -675,14 +717,15 @@ function resetOrderForm() {
   orderFormTitle.textContent = 'Registrar pedido';
   saveOrderButton.textContent = 'Guardar pedido';
   cancelEditButton.classList.add('hidden');
+  cancelEditButton.disabled = false;
 
   setMessage(formMessage);
-
   updateFormSummary();
 }
 
 function cancelEdit() {
   resetOrderForm();
+  showView('orders');
 }
 
 cancelEditButton.addEventListener('click', cancelEdit);
@@ -705,7 +748,6 @@ function editOrder(orderId) {
 
   editingOrderId = order.id;
 
-  // Datos generales del pedido.
   document.getElementById('order-number').value = order.order_number || '';
   document.getElementById('order-date').value = order.order_date || '';
   document.getElementById('order-url').value = order.order_url || '';
@@ -727,13 +769,10 @@ function editOrder(orderId) {
   document.getElementById('order-notes').value =
     order.notes || '';
 
-  // Reconstruimos los sets y elementos.
   setsContainer.replaceChildren();
 
   if (order.sets?.length) {
-    order.sets.forEach((set) => {
-      createSetCard(set);
-    });
+    order.sets.forEach((set) => createSetCard(set));
   } else {
     createSetCard();
   }
@@ -749,6 +788,7 @@ function editOrder(orderId) {
   );
 
   updateFormSummary();
+  showView('create');
 
   orderForm.scrollIntoView({
     behavior: 'smooth',
@@ -761,7 +801,6 @@ function editOrder(orderId) {
 // --------------------------------------------------
 
 async function saveOrder(data) {
-  // Primero creamos el pedido.
   const { data: createdOrder, error: orderError } = await supabase
     .from('pedidos')
     .insert(data.order)
@@ -775,7 +814,6 @@ async function saveOrder(data) {
   const orderId = createdOrder.id;
 
   try {
-    // Después creamos los sets.
     for (const set of data.sets) {
       const { data: createdSet, error: setError } = await supabase
         .from('sets')
@@ -788,10 +826,11 @@ async function saveOrder(data) {
         .single();
 
       if (setError) {
-        throw new Error(`No se pudo guardar el set "${set.name}": ${setError.message}`);
+        throw new Error(
+          `No se pudo guardar el set "${set.name}": ${setError.message}`
+        );
       }
 
-      // Por último creamos los elementos de cada set.
       const elementsToInsert = set.elementos.map((item) => ({
         set_id: createdSet.id,
         name: item.name,
@@ -811,7 +850,6 @@ async function saveOrder(data) {
       }
     }
   } catch (error) {
-    // Si falla algún paso, intentamos borrar el pedido y sus datos asociados.
     const { error: rollbackError } = await supabase
       .from('pedidos')
       .delete()
@@ -872,31 +910,24 @@ orderForm.addEventListener('submit', async (event) => {
   try {
     if (isEditing) {
       await updateOrder(orderId, data);
-
-      setMessage(
-        formMessage,
-        'Pedido actualizado correctamente.',
-        'success'
-      );
     } else {
       await saveOrder(data);
-
-      setMessage(
-        formMessage,
-        'Pedido guardado correctamente.',
-        'success'
-      );
     }
 
     resetOrderForm();
-
     await loadOrders();
-  } catch (error) {
+
     setMessage(
-      formMessage,
-      error.message,
-      'error'
+      orderMessage,
+      isEditing
+        ? 'Pedido actualizado correctamente.'
+        : 'Pedido guardado correctamente.',
+      'success'
     );
+
+    showView('orders');
+  } catch (error) {
+    setMessage(formMessage, error.message, 'error');
   } finally {
     setLoading(saveOrderButton, false);
     cancelEditButton.disabled = false;
@@ -919,6 +950,7 @@ async function handleAuthState(session) {
     setMessage(authMessage);
 
     await loadOrders();
+    showView('orders');
   } else {
     authSection.classList.remove('hidden');
     appSection.classList.add('hidden');
@@ -939,8 +971,6 @@ supabase.auth.onAuthStateChange((event, session) => {
     handleAuthState(session);
   }, 0);
 });
-
-// Inicio de sesión
 
 loginForm.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -969,8 +999,6 @@ loginForm.addEventListener('submit', async (event) => {
 
   setMessage(authMessage, 'Sesión iniciada correctamente.', 'success');
 });
-
-// Cerrar sesión
 
 logoutButton.addEventListener('click', async () => {
   logoutButton.disabled = true;
@@ -1065,7 +1093,7 @@ async function loadOrders() {
 // PEDIDOS: ELIMINAR
 // --------------------------------------------------
 
-async function deleteOrder(orderId) {
+async function deleteOrder(orderId, actionButton) {
   const order = ordersCache.find((item) => item.id === orderId);
 
   if (!order) {
@@ -1084,10 +1112,6 @@ async function deleteOrder(orderId) {
   if (!confirmed) {
     return;
   }
-
-  const actionButton = ordersList.querySelector(
-    `[data-delete-order="${orderId}"]`
-  );
 
   if (actionButton) {
     actionButton.disabled = true;
@@ -1110,13 +1134,13 @@ async function deleteOrder(orderId) {
       resetOrderForm();
     }
 
+    await loadOrders();
+
     setMessage(
       orderMessage,
       `Pedido #${order.order_number} eliminado correctamente.`,
       'success'
     );
-
-    await loadOrders();
   } catch (error) {
     setMessage(
       orderMessage,
@@ -1131,8 +1155,6 @@ async function deleteOrder(orderId) {
   }
 }
 
-// Eventos de los botones del listado.
-
 ordersList.addEventListener('click', (event) => {
   const editButton = event.target.closest('[data-edit-order]');
 
@@ -1144,7 +1166,7 @@ ordersList.addEventListener('click', (event) => {
   const deleteButton = event.target.closest('[data-delete-order]');
 
   if (deleteButton) {
-    deleteOrder(deleteButton.dataset.deleteOrder);
+    deleteOrder(deleteButton.dataset.deleteOrder, deleteButton);
   }
 });
 
@@ -1153,10 +1175,17 @@ ordersList.addEventListener('click', (event) => {
 // --------------------------------------------------
 
 function createOrderElement(order) {
-  const card = createElement('article', 'order-card');
+  const card = document.createElement('details');
+  card.className = 'order-card';
 
-  const header = createElement('div', 'order-card-header');
-  const headingInfo = createElement('div');
+  const header = document.createElement('summary');
+  header.className = 'order-card-summary';
+
+  const main = createElement('div', 'order-summary-main');
+
+  const chevron = createElement('span', 'order-chevron', '›');
+
+  const summaryText = createElement('div', 'order-summary-text');
 
   const orderNumber = createElement(
     'h3',
@@ -1170,15 +1199,10 @@ function createOrderElement(order) {
     `Realizado el ${formatDate(order.order_date)}`
   );
 
-  headingInfo.append(orderNumber, orderDate);
+  summaryText.append(orderNumber, orderDate);
+  main.append(chevron, summaryText);
 
-  if (order.order_url) {
-    const link = createElement('a', 'order-link', 'Ver pedido original');
-    link.href = order.order_url;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    headingInfo.appendChild(link);
-  }
+  const side = createElement('div', 'order-summary-side');
 
   const status = createElement(
     'span',
@@ -1186,21 +1210,46 @@ function createOrderElement(order) {
     getStatusLabel(order.status)
   );
 
-  header.append(headingInfo, status);
-  card.appendChild(header);
+  side.appendChild(status);
+  header.append(main, side);
 
-  // Fechas y seguimiento.
+  const content = createElement('div', 'order-card-content');
+
+  if (order.order_url) {
+    const link = createElement('a', 'order-link', 'Ver pedido original');
+    link.href = order.order_url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    content.appendChild(link);
+  }
 
   const details = createElement('div', 'order-details');
 
-  appendDetail(details, 'Entrega estimada', formatDate(order.estimated_delivery_date));
-  appendDetail(details, 'Fecha de envío', formatDate(order.shipped_date));
-  appendDetail(details, 'Fecha de entrega', formatDate(order.delivered_date));
-  appendDetail(details, 'Número de tracking', order.tracking_number || 'No disponible');
+  appendDetail(
+    details,
+    'Entrega estimada',
+    formatDate(order.estimated_delivery_date)
+  );
 
-  card.appendChild(details);
+  appendDetail(
+    details,
+    'Fecha de envío',
+    formatDate(order.shipped_date)
+  );
 
-  // Sets y elementos.
+  appendDetail(
+    details,
+    'Fecha de entrega',
+    formatDate(order.delivered_date)
+  );
+
+  appendDetail(
+    details,
+    'Número de tracking',
+    order.tracking_number || 'No disponible'
+  );
+
+  content.appendChild(details);
 
   const setList = createElement('div', 'set-list');
 
@@ -1214,16 +1263,10 @@ function createOrderElement(order) {
     });
   }
 
-  card.appendChild(setList);
-
-  // Resumen económico.
+  content.appendChild(setList);
 
   const calculation = calculateOrder(order);
-  const summary = createOrderSummary(calculation);
-
-  card.appendChild(summary);
-
-  // Observaciones.
+  content.appendChild(createOrderSummary(calculation));
 
   if (order.notes) {
     const notes = createElement(
@@ -1232,10 +1275,9 @@ function createOrderElement(order) {
       `Observaciones: ${order.notes}`
     );
 
-    card.appendChild(notes);
+    notes.style.marginTop = '16px';
+    content.appendChild(notes);
   }
-
-  // Botones de edición y eliminación.
 
   const actions = createElement('div', 'order-actions');
 
@@ -1258,7 +1300,9 @@ function createOrderElement(order) {
   deleteButton.dataset.deleteOrder = order.id;
 
   actions.append(editButton, deleteButton);
-  card.appendChild(actions);
+  content.appendChild(actions);
+
+  card.append(header, content);
 
   return card;
 }
@@ -1312,14 +1356,9 @@ function createSetElement(set) {
 
 function createItemElement(item) {
   const row = createElement('div', 'element-item');
-
   const info = createElement('div', 'element-info');
 
-  const name = createElement(
-    'span',
-    'element-name',
-    item.name
-  );
+  const name = createElement('span', 'element-name', item.name);
 
   const meta = createElement(
     'span',
@@ -1329,9 +1368,7 @@ function createItemElement(item) {
 
   const owner = createElement(
     'span',
-    item.is_for_friend
-      ? 'element-owner friend'
-      : 'element-owner',
+    item.is_for_friend ? 'element-owner friend' : 'element-owner',
     item.is_for_friend ? 'Para tu colega' : 'Para ti'
   );
 
@@ -1414,10 +1451,8 @@ refreshButton.addEventListener('click', async () => {
 // --------------------------------------------------
 
 async function initializeApp() {
-  // Fecha actual por defecto en el formulario.
   document.getElementById('order-date').value = getTodayDate();
 
-  // Añadimos un set y un elemento iniciales.
   createSetCard();
 
   const { data, error } = await supabase.auth.getSession();
