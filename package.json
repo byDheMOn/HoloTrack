@@ -1,13 +1,20 @@
 {
-  "name": "pedido-tracker",
+  "name": "holotracker",
   "version": "0.0.1",
   "private": true,
-  "description": "Aplicación web personal para gestionar y hacer seguimiento de pedidos online.",
-  "license": "UNLICENSED",
-  "project": {
-    "type": "static-web-app",
-    "frontend": "HTML, CSS, JavaScript",
-    "storage": "Supabase",
+  "description": "Aplicación personal para el seguimiento y gestión de pedidos.",
+  "keywords": [
+    "holotracker",
+    "order-tracker",
+    "supabase"
+  ],
+  "technology": {
+    "frontend": [
+      "HTML",
+      "CSS",
+      "JavaScript"
+    ],
+    "backend": "Supabase",
     "hosting": "GitHub Pages"
   }
 }

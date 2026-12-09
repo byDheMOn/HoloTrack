@@ -1,13 +1,31 @@
+
 # Changelog
 
-Todos los cambios relevantes de este proyecto se documentarán en este fichero.
+Todos los cambios relevantes de HoloTracker se documentarán en este archivo.
+
+El proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [0.0.1] - 2026-12-09
 
-### Added
-- Inicio del proyecto Pedido Tracker.
-- Definición de la arquitectura inicial de la aplicación.
-- Definición de las tecnologías: HTML, CSS y JavaScript.
-- Planificación de Supabase como sistema de almacenamiento.
-- Planificación de GitHub Pages como plataforma de alojamiento.
-- Definición inicial del sistema de versionado mediante Semantic Versioning.
+### Añadido
+- Inicio de la estructura inicial del proyecto.
+- Configuración básica de HTML, CSS y JavaScript.
+- Configuración de Supabase.
+- Autenticación mediante correo electrónico y contraseña.
+- Persistencia de sesión.
+- Conexión con la base de datos de Supabase.
+- Operaciones básicas de creación, consulta y eliminación de pedidos.
+- Políticas RLS para proteger los datos de cada usuario.
+- Interfaz inicial para gestionar pedidos.
+
+### Cambiado
+- Nombre del proyecto de Pedido Tracker a HoloTracker.
+- Actualización del título y los textos identificativos de la aplicación.
+- Actualización de los metadatos del proyecto.
+
+### Tecnologías
+- HTML
+- CSS
+- JavaScript
+- Supabase
+- GitHub Pages
