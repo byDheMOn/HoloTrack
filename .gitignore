@@ -1,6 +1,1 @@
-# Environment variables
-.env
-.env.*
-
-# Allow example configuration
-!.env.example
+# Nada que excluir por ahora
