@@ -1403,13 +1403,25 @@ function createOrderElement(order) {
     order.order_number
   );
 
-  const orderDate = createElement(
-    'p',
-    'order-date',
-    `Realizado el ${formatDate(order.order_date)}`
+  const orderMeta = [`Realizado el ${formatDate(order.order_date)}`];
+
+  if (order.status === 'delivered' && order.delivered_date) {
+    orderMeta.push(`Recibido el ${formatDate(order.delivered_date)}`);
+  } else if (order.status !== 'delivered' && order.estimated_delivery_date) {
+    orderMeta.push(
+      `Entrega estimada: ${formatDate(order.estimated_delivery_date)}`
+    );
+  }
+
+  if (order.tracking_number && order.status !== 'delivered') {
+    orderMeta.push(`#${order.tracking_number}`);
+  }
+
+  summaryText.append(
+    orderNumber,
+    createElement('p', 'order-date order-meta', orderMeta.join(' · '))
   );
 
-  summaryText.append(orderNumber, orderDate);
   main.append(chevron, summaryText);
 
   const side = createElement('div', 'order-summary-side');

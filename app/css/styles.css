@@ -608,6 +608,10 @@ select {
   font-size: 0.82rem;
 }
 
+.order-meta {
+  overflow-wrap: anywhere;
+}
+
 .order-summary-side {
   display: flex;
   flex-shrink: 0;
