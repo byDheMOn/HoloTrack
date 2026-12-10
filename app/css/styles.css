@@ -704,18 +704,57 @@ select {
   background: var(--surface);
 }
 
+.set-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.set-toggle {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
 .set-name {
-  margin-bottom: 10px;
+  min-width: 0;
+  flex: 1;
+  margin-bottom: 0;
   font-size: 0.9rem;
   font-weight: 700;
 }
 
-.set-name a {
+.set-toggle:hover .set-name-title {
+  color: #b6afff;
+}
+
+.set-toggle-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  transition: transform 0.2s;
+}
+
+.set-card:not(.is-collapsed) .set-toggle-icon {
+  transform: rotate(90deg);
+}
+
+.set-link {
+  flex-shrink: 0;
   color: inherit;
+  font-size: 0.8rem;
   text-decoration: none;
 }
 
-.set-name a:hover {
+.set-link:hover {
   color: var(--primary);
 }
 
@@ -723,6 +762,11 @@ select {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  margin-top: 10px;
+}
+
+.set-card.is-collapsed .element-list {
+  display: none;
 }
 
 .element-item {

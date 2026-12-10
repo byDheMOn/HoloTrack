@@ -1356,6 +1356,16 @@ async function deleteOrder(orderId, actionButton) {
 }
 
 ordersList.addEventListener('click', (event) => {
+  const setToggleButton = event.target.closest('[data-toggle-order-set]');
+
+  if (setToggleButton) {
+    const setCard = setToggleButton.closest('.set-card');
+    const isCollapsed = setCard.classList.toggle('is-collapsed');
+
+    setToggleButton.setAttribute('aria-expanded', String(!isCollapsed));
+    return;
+  }
+
   const editButton = event.target.closest('[data-edit-order]');
 
   if (editButton) {
@@ -1390,7 +1400,7 @@ function createOrderElement(order) {
   const orderNumber = createElement(
     'h3',
     'order-number',
-    `Pedido #${order.order_number}`
+    order.order_number
   );
 
   const orderDate = createElement(
@@ -1524,18 +1534,31 @@ function appendDetail(container, label, value) {
 
 function createSetElement(set) {
   const card = createElement('section', 'set-card');
+  card.classList.add('is-collapsed');
 
-  const heading = createElement('h3', 'set-name', set.name);
+  const header = createElement('div', 'set-card-header');
+  const heading = createElement('h3', 'set-name');
+  const toggleButton = createElement('button', 'set-toggle');
+  toggleButton.type = 'button';
+  toggleButton.dataset.toggleOrderSet = '';
+  toggleButton.setAttribute('aria-expanded', 'false');
+
+  const icon = createElement('span', 'set-toggle-icon', '›');
+  const name = createElement('span', 'set-name-title', set.name);
+  toggleButton.append(icon, name);
+  heading.appendChild(toggleButton);
+  header.appendChild(heading);
 
   if (set.url) {
-    const link = createElement('a', '', set.name);
+    const link = createElement('a', 'set-link', '↗');
     link.href = set.url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    heading.replaceChildren(link);
+    link.setAttribute('aria-label', `Abrir ${set.name} en una pestaña nueva`);
+    header.appendChild(link);
   }
 
-  card.appendChild(heading);
+  card.appendChild(header);
 
   const elementList = createElement('div', 'element-list');
 
