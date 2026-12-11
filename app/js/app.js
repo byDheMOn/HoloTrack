@@ -34,6 +34,8 @@ const statusLabels = {
   cancelled: 'Cancelado'
 };
 
+const ADMIN_USER_ID = 'ac78c71a-4a91-46cf-9fc2-56f8ff71a6f6';
+
 // --------------------------------------------------
 // ELEMENTOS DEL DOM
 // --------------------------------------------------
@@ -74,6 +76,7 @@ const orderMessage = document.getElementById('order-message');
 
 let ordersCache = [];
 let editingOrderId = null;
+let canManageOrders = false;
 
 // Control del estado de autenticación.
 // Evita reiniciar la vista cuando Supabase renueva la sesión.
@@ -173,7 +176,7 @@ function confirmInApp({
 // --------------------------------------------------
 
 function showView(view) {
-  const showingOrders = view === 'orders';
+  const showingOrders = view === 'orders' || !canManageOrders;
 
   ordersView.classList.toggle('hidden', !showingOrders);
   createOrderView.classList.toggle('hidden', showingOrders);
@@ -911,6 +914,11 @@ cancelEditButton.addEventListener('click', cancelEdit);
 // --------------------------------------------------
 
 function editOrder(orderId) {
+  if (!canManageOrders) {
+    setMessage(orderMessage, 'Tu cuenta solo tiene permisos de lectura.', 'error');
+    return;
+  }
+
   const order = ordersCache.find((item) => item.id === orderId);
 
   if (!order) {
@@ -977,6 +985,10 @@ function editOrder(orderId) {
 // --------------------------------------------------
 
 async function saveOrder(data) {
+  if (!canManageOrders) {
+    throw new Error('Tu cuenta solo tiene permisos de lectura.');
+  }
+
   const { data: createdOrder, error: orderError } = await supabase
     .from('pedidos')
     .insert(data.order)
@@ -1044,6 +1056,10 @@ async function saveOrder(data) {
 }
 
 async function updateOrder(orderId, data) {
+  if (!canManageOrders) {
+    throw new Error('Tu cuenta solo tiene permisos de lectura.');
+  }
+
   const { error } = await supabase.rpc('actualizar_pedido', {
     p_order_id: orderId,
     p_order: data.order,
@@ -1057,6 +1073,12 @@ async function updateOrder(orderId, data) {
 
 orderForm.addEventListener('submit', async (event) => {
   event.preventDefault();
+
+  if (!canManageOrders) {
+    setMessage(orderMessage, 'Tu cuenta solo tiene permisos de lectura.', 'error');
+    showView('orders');
+    return;
+  }
 
   setMessage(formMessage);
 
@@ -1119,13 +1141,20 @@ orderForm.addEventListener('submit', async (event) => {
 async function handleAuthState(session) {
   const user = session?.user || null;
   const nextUserId = user?.id || null;
+  const nextCanManageOrders = nextUserId === ADMIN_USER_ID;
 
   // Comprobamos si realmente ha cambiado el usuario autenticado.
   const authenticationChanged =
     !authInitialized || authenticatedUserId !== nextUserId;
 
+  if (user && authenticationChanged && canManageOrders && !nextCanManageOrders) {
+    resetOrderForm();
+  }
+
   authInitialized = true;
   authenticatedUserId = nextUserId;
+  canManageOrders = nextCanManageOrders;
+  showCreateButton.classList.toggle('hidden', !canManageOrders);
 
   if (user) {
     authSection.classList.add('hidden');
@@ -1290,6 +1319,11 @@ async function loadOrders() {
 // --------------------------------------------------
 
 async function deleteOrder(orderId, actionButton) {
+  if (!canManageOrders) {
+    setMessage(orderMessage, 'Tu cuenta solo tiene permisos de lectura.', 'error');
+    return;
+  }
+
   const order = ordersCache.find((item) => item.id === orderId);
 
   if (!order) {
@@ -1501,28 +1535,30 @@ function createOrderElement(order) {
     content.appendChild(notes);
   }
 
-  const actions = createElement('div', 'order-actions');
+  if (canManageOrders) {
+    const actions = createElement('div', 'order-actions');
 
-  const editButton = createElement(
-    'button',
-    'button button-secondary',
-    'Editar'
-  );
+    const editButton = createElement(
+      'button',
+      'button button-secondary',
+      'Editar'
+    );
 
-  editButton.type = 'button';
-  editButton.dataset.editOrder = order.id;
+    editButton.type = 'button';
+    editButton.dataset.editOrder = order.id;
 
-  const deleteButton = createElement(
-    'button',
-    'button button-danger',
-    'Eliminar'
-  );
+    const deleteButton = createElement(
+      'button',
+      'button button-danger',
+      'Eliminar'
+    );
 
-  deleteButton.type = 'button';
-  deleteButton.dataset.deleteOrder = order.id;
+    deleteButton.type = 'button';
+    deleteButton.dataset.deleteOrder = order.id;
 
-  actions.append(editButton, deleteButton);
-  content.appendChild(actions);
+    actions.append(editButton, deleteButton);
+    content.appendChild(actions);
+  }
 
   card.append(header, content);
 
